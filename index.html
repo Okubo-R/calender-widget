@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Calendar Widget</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+
+<style>
+  body {
+    margin: 0;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: top;
+    background: #ffffff;
+    padding-top: 16px;
+  }
+
+  /* カレンダー全体のコンテナ */
+  .calendar-widget {
+    width: 160px; /* 320px -> 160px */
+    background: #fff;
+    border-radius: 8px; /* 角丸も小さく */
+    overflow: hidden;
+    font-family: 'Poppins', sans-serif;
+  }
+
+  /* --- ヘッダー部分 --- */
+  .header {
+    background: #5b4cd1;
+    color: #fff;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px; /* 余白を半分に */
+  }
+
+  .month-year {
+    font-size: 10px; /* 18px -> 10px */
+    font-weight: 700;
+  }
+
+  .nav-btn {
+    background: none;
+    border: none;
+    color: #fff;
+    font-size: 10px; /* アイコンサイズ縮小 */
+    cursor: pointer;
+    font-weight: 700;
+    width: 15px;  /* ボタンのクリック領域も縮小 */
+    height: 15px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 50%;
+    transition: background 0.2s;
+    padding: 0; /* 余計なパディングを除去 */
+  }
+
+  .nav-btn:hover {
+    background: rgba(255,255,255,0.2);
+  }
+
+  /* --- 曜日表示部分 --- */
+  .weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    padding: 8px 10px 2px 10px; /* 余白調整 */
+    margin-bottom: 2px;
+  }
+
+  .weekdays div {
+    text-align: center;
+    font-weight: 700;
+    font-size: 8px; /* 14px -> 8px */
+    color: #5b4cd1;
+  }
+
+  /* --- 日付グリッド部分 --- */
+  .days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    padding: 0 10px 10px 10px;
+  }
+
+  .day {
+    height: 20px; /* セルの高さを40px -> 20px */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    font-size: 8px; /* 文字サイズも極小に */
+    color: #333;
+    font-weight: 500;
+    margin: 1px 0;
+    border-radius: 3px;
+    transition: background 0.2s;
+  }
+
+  .day:not(.empty):not(.active):not(.disabled):hover {
+    background-color: #f0f0f0;
+  }
+
+  .day.active {
+    background-color: #5b4cd1;
+    color: #fff;
+    font-weight: 700;
+  }
+
+  .day.other-month {
+    color: #ccc;
+    pointer-events: none;
+  }
+
+</style>
+</head>
+<body>
+
+<div class="calendar-widget">
+  <div class="header">
+    <button class="nav-btn" id="prevBtn">&lt;</button>
+    <div class="month-year" id="monthYear"></div>
+    <button class="nav-btn" id="nextBtn">&gt;</button>
+  </div>
+  <div class="weekdays">
+    <div>S</div>
+    <div>M</div>
+    <div>T</div>
+    <div>W</div>
+    <div>T</div>
+    <div>F</div>
+    <div>S</div>
+  </div>
+  <div class="days" id="daysContainer">
+    </div>
+</div>
+
+<script>
+  const daysContainer = document.getElementById('daysContainer');
+  const monthYearEl = document.getElementById('monthYear');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+
+  // 現在の日付情報
+  let currentDate = new Date();
+  let currentMonth = currentDate.getMonth();
+  let currentYear = currentDate.getFullYear();
+
+  // 月の名前リスト
+  const monthNames = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+  ];
+
+  // カレンダーを描画する関数
+  function renderCalendar(year, month) {
+    // 表示のリセット
+    daysContainer.innerHTML = "";
+    
+    // ヘッダーの更新
+    monthYearEl.textContent = `${monthNames[month]} ${year}`;
+
+    // 月の初日の曜日を取得 (0:Sun, 1:Mon...)
+    const firstDayIndex = new Date(year, month, 1).getDay();
+    
+    // 月の最終日を取得
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    
+    // 先月の最終日を取得（空白埋め用）
+    const prevLastDay = new Date(year, month, 0).getDate();
+
+    // 来月の日付の表示用カウンタ
+    let nextDays = 1;
+
+    // --- 1. 先月の日付（グレーアウト）を描画 ---
+    for (let x = firstDayIndex; x > 0; x--) {
+      const dayDiv = document.createElement("div");
+      dayDiv.classList.add("day", "other-month");
+      dayDiv.textContent = prevLastDay - x + 1;
+      daysContainer.appendChild(dayDiv);
+    }
+
+    // --- 2. 今月の日付を描画 ---
+    for (let i = 1; i <= lastDay; i++) {
+      const dayDiv = document.createElement("div");
+      dayDiv.classList.add("day");
+      dayDiv.textContent = i;
+
+      // 今日の日付なら active クラスを付与
+      if (
+        i === new Date().getDate() &&
+        year === new Date().getFullYear() &&
+        month === new Date().getMonth()
+      ) {
+        dayDiv.classList.add("active");
+      }
+
+      daysContainer.appendChild(dayDiv);
+    }
+
+    // --- 3. 来月の日付（マス目が埋まるまで）を描画 ---
+    // グリッドのセル数合計（先月分 + 今月分）
+    const totalCells = firstDayIndex + lastDay;
+    // 次の行まで埋めるための残りセル数（6行表示なら42、自動なら単純に埋める）
+    // デザイン崩れを防ぐため、とりあえず35個(5行)か42個(6行)まで埋めるのが一般的
+    // ここではシンプルに「行の末尾まで埋める」処理にします
+    const remainingCells = 7 - (totalCells % 7);
+    
+    if (remainingCells < 7) {
+      for (let j = 1; j <= remainingCells; j++) {
+        const dayDiv = document.createElement("div");
+        dayDiv.classList.add("day", "other-month");
+        dayDiv.textContent = j;
+        daysContainer.appendChild(dayDiv);
+      }
+    }
+  }
+
+  // 初期表示
+  renderCalendar(currentYear, currentMonth);
+
+  // 前月へボタン
+  prevBtn.addEventListener("click", () => {
+    currentMonth--;
+    if (currentMonth < 0) {
+      currentMonth = 11;
+      currentYear--;
+    }
+    renderCalendar(currentYear, currentMonth);
+  });
+
+  // 次月へボタン
+  nextBtn.addEventListener("click", () => {
+    currentMonth++;
+    if (currentMonth > 11) {
+      currentMonth = 0;
+      currentYear++;
+    }
+    renderCalendar(currentYear, currentMonth);
+  });
+
+</script>
+
+</body>
+</html>
